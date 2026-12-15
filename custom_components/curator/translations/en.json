@@ -11,7 +11,7 @@
       },
       "gemini_api": {
         "title": "Gemini API key",
-        "description": "Create a key at https://aistudio.google.com/apikey. Usage may be billed by Google depending on your plan; see https://ai.google.dev/gemini-api/docs/pricing. Leave blank when reconfiguring to keep the current key.",
+        "description": "Create a key at {key_url}. Usage may be billed by Google depending on your plan; see {pricing_url}. Leave blank when reconfiguring to keep the current key.",
         "data": {
           "api_key": "API key"
         }
@@ -90,7 +90,7 @@
         },
         "gemini_api": {
           "title": "Gemini API key",
-          "description": "Create a key at https://aistudio.google.com/apikey. Usage may be billed by Google depending on your plan; see https://ai.google.dev/gemini-api/docs/pricing. Leave blank when reconfiguring to keep the current key.",
+          "description": "Create a key at {key_url}. Usage may be billed by Google depending on your plan; see {pricing_url}. Leave blank when reconfiguring to keep the current key.",
           "data": {
             "api_key": "API key"
           }

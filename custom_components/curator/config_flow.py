@@ -113,6 +113,10 @@ class ConnectionStepsMixin:
                 {key_field: sel.TextSelector(sel.TextSelectorConfig(type=sel.TextSelectorType.PASSWORD))}
             ),
             errors=errors,
+            description_placeholders={
+                "key_url": "https://aistudio.google.com/apikey",
+                "pricing_url": "https://ai.google.dev/gemini-api/docs/pricing",
+            },
         )
 
     async def async_step_gemini_model(self, user_input: dict[str, Any] | None = None) -> Any:
