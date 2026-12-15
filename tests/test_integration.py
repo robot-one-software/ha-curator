@@ -288,3 +288,61 @@ async def test_config_and_subentry_flows(hass: HomeAssistant, tmp_path):
     state = hass.states.get("sensor.curator_tech_daily")
     assert state.attributes["ai_connection"] == "My Gemini" and state.attributes["status"] == "paused"
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_thorough_mode_merges_one_request_per_category(hass: HomeAssistant, tmp_path):
+    hass.config.config_dir = str(tmp_path)
+    hass.config.internal_url = "http://ha.test:8123"
+    feed = {**FEED, "categories": ["AI", "Tech", "Business"], "thorough": True, "connection": "conn_b", "image_mode": "none"}
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Curator", data={}, options={"image_mode": "auto"},
+        subentries_data=[
+            {"subentry_id": "conn_b", "subentry_type": "ai_connection", "title": "Agent", "data": CONN_B, "unique_id": None},
+            {"subentry_id": "feed_t", "subentry_type": "feed", "title": "Thorough", "data": feed, "unique_id": None},
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    now = dt_util.now()
+    published = (now - timedelta(hours=2)).isoformat()
+
+    headlines = {1: "Acme ships a new reasoning model", 2: "Chip startup raises large funding round", 5: "Bank shares fall after inflation data"}
+
+    def story(n, category):
+        return {"headline": headlines[n], "summary": "s", "source": "Example",
+                "url": f"https://example.com/{category.lower()}/{n}", "published": published, "importance": 5, "category": category}
+
+    pages = {}
+    for cat, n in (("AI", 1), ("AI", 2), ("Business", 5)):
+        pages[f"https://example.com/{cat.lower()}/{n}"] = _page(headlines[n], published, image=None)
+
+    async def fetch(url, **kwargs):
+        if url in pages:
+            return FetchResult(200, url, "text/html", pages[url])
+        raise FetchError("not found")
+
+    prompts = []
+
+    async def discover(prompt, user_prompt):
+        prompts.append(prompt)
+        if "Allowed categories: AI" in prompt:
+            return DiscoveryResult(text=json.dumps({"stories": [story(1, "AI"), story(2, "AI")]}))
+        if "Allowed categories: Tech" in prompt:
+            raise ProviderError("agent hiccup")
+        # Business: one new story and a duplicate of an AI story from another request.
+        return DiscoveryResult(text=json.dumps({"stories": [story(5, "Business"), story(1, "AI")]}))
+
+    with patch("custom_components.curator.providers.ha_agent.HAAgentProvider.discover", side_effect=discover), \
+         patch.object(entry.runtime_data.fetcher, "fetch", side_effect=fetch):
+        hass.states.async_set("conversation.search", "unknown", {"supported_features": 0})
+        await _refresh(hass, entry, "feed_t")
+
+    attrs = hass.states.get("sensor.curator_thorough").attributes
+    assert len(prompts) == 3
+    assert all("Target number of stories: 6" in p and "handled by separate requests" in p for p in prompts)
+    assert sorted(s["headline"] for s in attrs["stories"]) == sorted(headlines.values())
+    assert attrs["status"] == "ok" and attrs["discovered_count"] == 4 and attrs["rejected_count"] == 1
+    assert entry.runtime_data.store.usage_today("conn_b") == 3
+    await hass.config_entries.async_unload(entry.entry_id)

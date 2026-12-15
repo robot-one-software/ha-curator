@@ -38,6 +38,7 @@ from .const import (
     CONF_STORY_COUNT,
     CONF_STRICT_DATES,
     CONF_STRICT_SOURCES,
+    CONF_THOROUGH,
     CONF_WINDOW_HOURS,
     CONNECTION_GEMINI,
     CONNECTION_HA_AGENT,
@@ -332,6 +333,7 @@ class FeedSubentryFlow(ConfigSubentryFlow):
                 vol.Required(CONF_STORY_COUNT): sel.NumberSelector(
                     sel.NumberSelectorConfig(min=1, max=MAX_STORIES, step=1, mode=sel.NumberSelectorMode.SLIDER)
                 ),
+                vol.Optional(CONF_THOROUGH, default=False): sel.BooleanSelector(),
                 vol.Required(CONF_INTERVAL): _select(INTERVAL_OPTIONS, "refresh_interval"),
                 vol.Optional(CONF_ACTIVE_START): sel.TimeSelector(),
                 vol.Optional(CONF_ACTIVE_END): sel.TimeSelector(),
@@ -355,6 +357,7 @@ class FeedSubentryFlow(ConfigSubentryFlow):
             CONF_STRICT_SOURCES: False,
             CONF_WINDOW_HOURS: str(DEFAULT_WINDOW_HOURS),
             CONF_STORY_COUNT: DEFAULT_STORY_COUNT,
+            CONF_THOROUGH: False,
             CONF_INTERVAL: "1",
             CONF_STRICT_DATES: False,
             CONF_IMAGE_MODE: IMAGE_MODE_INHERIT,

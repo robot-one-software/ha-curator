@@ -50,6 +50,12 @@ categories, preferred and excluded sources, a time horizon, a story limit
 (1–20), a refresh interval, optional active hours and an image mode. Editing
 or pausing a feed keeps its entity and cached data.
 
+Curator asks the AI for a few more stories than the limit and trims after
+verification, so a rejected link does not shorten the feed. **Thorough
+discovery** goes further: one AI request per category (up to four), merged
+and de-duplicated. Use it when an AI agent keeps returning only a handful of
+stories; each request counts against the connection's daily limit.
+
 Active hours are inclusive and run on the hour in Home Assistant's time zone:
 08:00–20:00 hourly is 13 refreshes a day.
 

@@ -164,6 +164,7 @@
             "strict_sources": "Only allow preferred sources",
             "window_hours": "Time horizon",
             "story_count": "Maximum stories",
+            "thorough": "Thorough discovery",
             "refresh_interval": "Refresh",
             "active_start": "Active hours start",
             "active_end": "Active hours end",
@@ -177,7 +178,9 @@
             "preferred_sources": "Comma-separated domains or publication names, e.g. example.com, Example Times.",
             "excluded_sources": "Comma-separated domains or publication names to never include.",
             "active_start": "Optional. With an end time, scheduled refreshes only run in this window, inclusive (08:00 to 20:00 hourly = 13 runs).",
-            "enabled": "Turn off to pause scheduled refreshes without deleting the feed."
+            "enabled": "Turn off to pause scheduled refreshes without deleting the feed.",
+            "thorough": "Runs one AI request per category (up to 4) and merges the results, for fuller feeds. Each request counts against the connection's daily limit.",
+            "story_count": "Curator asks the AI for a few more than this and trims after verification."
           }
         },
         "reconfigure": {
@@ -194,6 +197,7 @@
             "strict_sources": "Only allow preferred sources",
             "window_hours": "Time horizon",
             "story_count": "Maximum stories",
+            "thorough": "Thorough discovery",
             "refresh_interval": "Refresh",
             "active_start": "Active hours start",
             "active_end": "Active hours end",
@@ -207,7 +211,9 @@
             "preferred_sources": "Comma-separated domains or publication names, e.g. example.com, Example Times.",
             "excluded_sources": "Comma-separated domains or publication names to never include.",
             "active_start": "Optional. With an end time, scheduled refreshes only run in this window, inclusive (08:00 to 20:00 hourly = 13 runs).",
-            "enabled": "Turn off to pause scheduled refreshes without deleting the feed."
+            "enabled": "Turn off to pause scheduled refreshes without deleting the feed.",
+            "thorough": "Runs one AI request per category (up to 4) and merges the results, for fuller feeds. Each request counts against the connection's daily limit.",
+            "story_count": "Curator asks the AI for a few more than this and trims after verification."
           }
         }
       },

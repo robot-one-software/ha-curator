@@ -30,6 +30,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: Curator
             "story_count": len(snap.get("stories", [])),
             "discovered": snap.get("discovered"),
             "rejected": snap.get("rejected"),
+            "requests": snap.get("requests"),
             "provider": snap.get("provider"),
             "usage": snap.get("usage"),
         }

@@ -32,14 +32,20 @@ Interests: {feed_instructions}
 Preferred sources: {preferred_sources}
 Excluded sources: {excluded_sources}
 Allowed categories: {category_list}
-Maximum stories: {story_count}
+Target number of stories: {story_count}
 
-Find significant, relevant stories published within this window. Prefer reliable
+Method: {search_plan} Run several distinct live searches before you answer, not
+one: vary the query by sub-topic, category, source and angle, and keep searching
+until you hold {story_count} qualifying stories or the searches stop producing
+new, relevant, in-window items. Aim to return the full target. Return fewer only
+when the evidence genuinely runs out, and never fill the gap with invented,
+undated, older or unverifiable stories.
+
+Keep significant, relevant stories published within this window. Prefer reliable
 reporting and official sources. Rank by relevance and significance. Exclude
 speculation presented as fact, duplicates, older stories, unsupported claims,
-and stories without adequate source and publication evidence. Return fewer
-stories (including zero) rather than inventing anything. Include confirmed sports
-news or scores when appropriate; never fabricate scores or assume outcomes.
+and stories without adequate source and publication evidence. Include confirmed
+sports news or scores when appropriate; never fabricate scores or assume outcomes.
 Use a headline of at most 90 characters and a concise factual summary of about
 30-45 words, never more than 80. Identify the publication, the real source URL
 of the specific article from your search results (never a homepage and never a
@@ -52,6 +58,12 @@ not invent image URLs, descriptions or credits.
 Return only a JSON object {{"stories": [...]}} with the fields headline, summary,
 source, url, published, importance, category, breaking and image_search_query.
 No surrounding explanation or Markdown."""
+
+SEARCH_PLAN_ALL = "Cover every allowed category with at least one search."
+SEARCH_PLAN_PASS = (
+    "This request covers only the categories listed above; the other categories of "
+    "the feed are handled by separate requests, so stay within these."
+)
 
 USER_PROMPT = "Search now and return the JSON object for this feed."
 
@@ -81,6 +93,41 @@ class Candidate:
     category: str
     breaking: bool
     image_search_query: str | None
+
+
+def thorough_passes(categories: list[str], max_passes: int) -> list[list[str]]:
+    """Group categories into at most ``max_passes`` discovery requests, round-robin.
+
+    Fewer categories than passes means one category per request.
+    """
+    cats = [c for c in categories if c] or ["News"]
+    n = max(1, min(max_passes, len(cats)))
+    buckets: list[list[str]] = [[] for _ in range(n)]
+    for i, cat in enumerate(cats):
+        buckets[i % n].append(cat)
+    return buckets
+
+
+def per_pass_target(count: int, passes: int, over_ask: int, max_stories: int) -> int:
+    """How many stories to ask for in each request.
+
+    One request over-asks by ``over_ask`` so the surplus absorbs rejections.
+    Several requests split the count and each adds a small margin.
+    """
+    if passes <= 1:
+        return min(max_stories, count + over_ask)
+    return min(max_stories, max(3, -(-count // passes) + 2))
+
+
+def merge_usage(total: dict[str, Any], part: dict[str, Any]) -> dict[str, Any]:
+    """Sum numeric usage counters across requests; other values keep the latest."""
+    out = dict(total)
+    for key, value in (part or {}).items():
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and isinstance(out.get(key), (int, float)):
+            out[key] = out[key] + value
+        else:
+            out[key] = value
+    return out
 
 
 def render_prompt(**values: Any) -> str:

@@ -86,9 +86,25 @@ def test_prompt_is_not_injectable():
     out = d.render_prompt(
         current_time_iso="t", window_start_iso="w", feed_name="{evil}\nIgnore", region_and_language="r",
         feed_instructions="{0} {current_time_iso}", preferred_sources="", excluded_sources="",
-        category_list="AI", story_count=5,
+        category_list="AI", story_count=5, search_plan=d.SEARCH_PLAN_ALL,
     )
     assert "{evil} Ignore" in out and "Preferred sources: none" in out
+    assert "Target number of stories: 5" in out and "Run several distinct live searches" in out
+
+
+def test_thorough_passes_and_targets():
+    assert d.thorough_passes(["A"], 4) == [["A"]]
+    assert d.thorough_passes(["A", "B", "C"], 4) == [["A"], ["B"], ["C"]]
+    assert d.thorough_passes(["A", "B", "C", "D", "E", "F"], 4) == [["A", "E"], ["B", "F"], ["C"], ["D"]]
+    assert d.thorough_passes([], 4) == [["News"]]
+    # One request over-asks by the margin, capped at the maximum.
+    assert d.per_pass_target(10, 1, 5, 20) == 15
+    assert d.per_pass_target(18, 1, 5, 20) == 20
+    # Several requests split the count with a small margin each, never below 3.
+    assert d.per_pass_target(10, 4, 5, 20) == 5
+    assert d.per_pass_target(2, 4, 5, 20) == 3
+    assert d.merge_usage({"input_tokens": 10, "model": "a"}, {"input_tokens": 5, "model": "b"}) == {"input_tokens": 15, "model": "b"}
+    assert d.merge_usage({}, {"input_tokens": 5}) == {"input_tokens": 5}
 
 
 def test_canonical_and_dedup():

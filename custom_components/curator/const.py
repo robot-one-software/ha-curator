@@ -51,6 +51,13 @@ WINDOW_OPTIONS = ["6", "12", "24", "48", "72", "168"]
 DEFAULT_WINDOW_HOURS = 24
 DEFAULT_STORY_COUNT = 10
 MAX_STORIES = 20
+# Ask the AI for more than the feed shows, so verification and
+# de-duplication trim the surplus instead of the feed.
+OVER_ASK = 5
+# Thorough discovery: one request per category group, at most this many.
+CONF_THOROUGH = "thorough"
+MAX_THOROUGH_PASSES = 4
+MAX_CANDIDATES = 80
 
 STATUS_OK = "ok"
 STATUS_PARTIAL = "partial"

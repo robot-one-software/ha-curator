@@ -33,6 +33,7 @@ from .const import (
     CONF_STORY_COUNT,
     CONF_STRICT_DATES,
     CONF_STRICT_SOURCES,
+    CONF_THOROUGH,
     CONF_WINDOW_HOURS,
     DEFAULT_DAILY_LIMIT,
     DEFAULT_STORY_COUNT,
@@ -43,8 +44,11 @@ from .const import (
     IMAGE_MODE_INHERIT,
     IMAGE_MODE_NONE,
     INTERVAL_MANUAL,
+    MAX_CANDIDATES,
     MAX_HTML_BYTES,
     MAX_STORIES,
+    MAX_THOROUGH_PASSES,
+    OVER_ASK,
     STATUS_ERROR,
     STATUS_NOT_READY,
     STATUS_OK,
@@ -55,14 +59,19 @@ from .const import (
     SUBENTRY_CONNECTION,
 )
 from .discovery import (
+    SEARCH_PLAN_ALL,
+    SEARCH_PLAN_PASS,
     USER_PROMPT,
     Candidate,
     ParseError,
     canonical_url,
     extract_json,
+    merge_usage,
     near_duplicate,
+    per_pass_target,
     render_prompt,
     story_id,
+    thorough_passes,
     titles_align,
     validate_candidates,
 )
@@ -274,32 +283,64 @@ class FeedCoordinator(DataUpdateCoordinator[dict[str, Any] | None]):
             raise ProviderError("This feed's AI connection no longer exists. Reconfigure the feed.")
         store = self._runtime.store
         limit = int(connection.data.get(CONF_DAILY_LIMIT, DEFAULT_DAILY_LIMIT))
-        if limit and store.usage_today(connection.subentry_id) >= limit:
-            raise ProviderError(f"Daily request limit ({limit}) reached for '{connection.title}'")
 
         conf = self.conf
         now = dt_util.now()
         window_start = now - timedelta(hours=int(conf.get(CONF_WINDOW_HOURS, DEFAULT_WINDOW_HOURS)))
         categories = [c for c in conf.get(CONF_CATEGORIES, []) if c] or ["News"]
         count = max(1, min(MAX_STORIES, int(conf.get(CONF_STORY_COUNT, DEFAULT_STORY_COUNT))))
-        prompt = render_prompt(
-            current_time_iso=now.isoformat(timespec="seconds"),
-            window_start_iso=window_start.isoformat(timespec="seconds"),
-            feed_name=self.subentry.title,
-            region_and_language=f"{conf.get(CONF_REGION) or 'any'}; {conf.get(CONF_LANGUAGE) or 'en'}",
-            feed_instructions=conf.get(CONF_INTERESTS, ""),
-            preferred_sources=", ".join(conf.get(CONF_PREFERRED_SOURCES, [])),
-            excluded_sources=", ".join(conf.get(CONF_EXCLUDED_SOURCES, [])),
-            category_list=", ".join(categories),
-            story_count=count,
-        )
+        # Thorough discovery runs one request per category group and merges;
+        # the default is one request that over-asks so rejections cost nothing.
+        passes = thorough_passes(categories, MAX_THOROUGH_PASSES) if conf.get(CONF_THOROUGH) else [categories]
+        target = per_pass_target(count, len(passes), OVER_ASK, MAX_STORIES)
         provider = create_provider(self.hass, connection)
-        store.record_request(connection.subentry_id)
-        result = await provider.discover(prompt, USER_PROMPT)
-        raw = extract_json(result.text)
+
+        raw: list[Any] = []
+        citations: list[Citation] = []
+        usage: dict[str, Any] = {}
+        failures: list[str] = []
+        attempted = 0
+        for pass_categories in passes:
+            if limit and store.usage_today(connection.subentry_id) >= limit:
+                message = f"Daily request limit ({limit}) reached for '{connection.title}'"
+                if not raw:
+                    raise ProviderError(message)
+                failures.append(message)
+                break
+            prompt = render_prompt(
+                current_time_iso=now.isoformat(timespec="seconds"),
+                window_start_iso=window_start.isoformat(timespec="seconds"),
+                feed_name=self.subentry.title,
+                region_and_language=f"{conf.get(CONF_REGION) or 'any'}; {conf.get(CONF_LANGUAGE) or 'en'}",
+                feed_instructions=conf.get(CONF_INTERESTS, ""),
+                preferred_sources=", ".join(conf.get(CONF_PREFERRED_SOURCES, [])),
+                excluded_sources=", ".join(conf.get(CONF_EXCLUDED_SOURCES, [])),
+                category_list=", ".join(pass_categories),
+                story_count=target,
+                search_plan=SEARCH_PLAN_PASS if len(passes) > 1 else SEARCH_PLAN_ALL,
+            )
+            store.record_request(connection.subentry_id)
+            attempted += 1
+            try:
+                result = await provider.discover(prompt, USER_PROMPT)
+                raw.extend(extract_json(result.text))
+            except ProviderAuthError:
+                raise
+            except (ProviderError, ParseError) as err:
+                if len(passes) == 1:
+                    raise
+                # One failed group must not empty the feed; the others still count.
+                _LOGGER.warning("Feed '%s': request for %s failed: %s", self.subentry.title, ", ".join(pass_categories), err)
+                failures.append(str(err))
+                continue
+            citations.extend(result.citations)
+            usage = merge_usage(usage, result.usage)
+        if not raw and failures:
+            raise ProviderError("; ".join(failures)[:300])
+        raw = raw[:MAX_CANDIDATES]
         candidates, _invalid = validate_candidates(raw, categories)
 
-        resolver = _CitationResolver(self._runtime.fetcher, result.citations)
+        resolver = _CitationResolver(self._runtime.fetcher, citations)
         sem = asyncio.Semaphore(4)
 
         async def run(cand: Candidate) -> dict[str, Any] | None:
@@ -313,19 +354,20 @@ class FeedCoordinator(DataUpdateCoordinator[dict[str, Any] | None]):
         verified = [s for s in await asyncio.gather(*(run(c) for c in candidates)) if s]
         verified.sort(key=lambda s: s["published"], reverse=True)
         verified.sort(key=lambda s: s["importance"], reverse=True)
-        stories: list[dict[str, Any]] = []
+        kept: list[dict[str, Any]] = []
         for story in verified:
-            if any(s["id"] == story["id"] or near_duplicate(s["headline"], story["headline"]) for s in stories):
+            if any(s["id"] == story["id"] or near_duplicate(s["headline"], story["headline"]) for s in kept):
                 continue
-            stories.append(story)
-        stories = stories[:count]
+            kept.append(story)
+        stories = kept[:count]
 
         if raw and not stories:
             raise ProviderError(
                 f"The AI returned {len(raw)} stories but none could be verified against a real, "
                 "recent article"
             )
-        rejected = len(raw) - len(stories)
+        # Surplus from over-asking is trimmed, not rejected.
+        rejected = len(raw) - len(kept)
         return {
             "stories": stories,
             "last_updated": dt_util.utcnow().isoformat(timespec="seconds"),
@@ -333,8 +375,9 @@ class FeedCoordinator(DataUpdateCoordinator[dict[str, Any] | None]):
             "discovered": len(raw),
             "rejected": rejected,
             "partial": bool(stories) and rejected > len(stories),
+            "requests": attempted,
             "provider": provider.label,
-            "usage": result.usage,
+            "usage": usage,
         }
 
     async def _verify(
