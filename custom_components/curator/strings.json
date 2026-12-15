@@ -1,0 +1,300 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect an AI",
+        "description": "Curator uses your own AI account to search for and summarise current stories. Keys are entered and stored in your Home Assistant only.",
+        "menu_options": {
+          "ha_agent": "Use an existing Home Assistant AI agent",
+          "gemini_api": "Connect directly with a Gemini API key"
+        }
+      },
+      "gemini_api": {
+        "title": "Gemini API key",
+        "description": "Create a key at https://aistudio.google.com/apikey. Usage may be billed by Google depending on your plan; see https://ai.google.dev/gemini-api/docs/pricing. Leave blank when reconfiguring to keep the current key.",
+        "data": {
+          "api_key": "API key"
+        }
+      },
+      "gemini_model": {
+        "title": "Model and limits",
+        "description": "Pick a model that supports Google Search grounding.",
+        "data": {
+          "name": "Connection name",
+          "model": "Model",
+          "daily_request_limit": "Daily request limit"
+        },
+        "data_description": {
+          "daily_request_limit": "Maximum AI requests per day across all feeds using this connection (0 = no limit). One request can trigger several billed searches, so this is not a spending cap."
+        }
+      },
+      "ha_agent": {
+        "title": "Home Assistant AI agent",
+        "description": "Choose a dedicated conversation agent that has web search enabled and Assist/device control turned off. Its API key stays in that integration. Stories from this path are verified by retrieving the article, because the agent does not expose its search citations.",
+        "data": {
+          "name": "Connection name",
+          "agent_id": "Conversation agent",
+          "search_confirmed": "This agent has web search enabled",
+          "daily_request_limit": "Daily request limit"
+        },
+        "data_description": {
+          "daily_request_limit": "Maximum AI requests per day across all feeds using this connection (0 = no limit)."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The API key was rejected.",
+      "cannot_connect": "Could not reach the provider.",
+      "no_models": "No compatible models are available for this key.",
+      "agent_unavailable": "That agent is not available.",
+      "agent_has_control": "This agent can control your home. Create a dedicated agent with Assist/device control disabled.",
+      "search_not_confirmed": "Confirm the agent has web search enabled; without live search no feed can be produced."
+    },
+    "abort": {
+      "single_instance_allowed": "Curator is already set up. Add feeds and AI connections from its page."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Curator options",
+        "data": {
+          "image_mode": "Default image mode",
+          "base_url": "Home Assistant base URL override"
+        },
+        "data_description": {
+          "image_mode": "Images are saved under /local/curator, which is readable by anyone who has the URL.",
+          "base_url": "Optional. Used to build image links for dashboards. Leave empty to use your external/Nabu Casa or internal URL automatically."
+        }
+      }
+    },
+    "error": {
+      "invalid_base_url": "Enter a plain http(s) URL with no credentials, query or fragment."
+    }
+  },
+  "config_subentries": {
+    "ai_connection": {
+      "initiate_flow": {
+        "user": "Add AI connection",
+        "reconfigure": "Reconfigure AI connection"
+      },
+      "entry_type": "AI connection",
+      "step": {
+        "user": {
+          "title": "Connect an AI",
+          "description": "Curator uses your own AI account to search for and summarise current stories. Keys are entered and stored in your Home Assistant only.",
+          "menu_options": {
+            "ha_agent": "Use an existing Home Assistant AI agent",
+            "gemini_api": "Connect directly with a Gemini API key"
+          }
+        },
+        "gemini_api": {
+          "title": "Gemini API key",
+          "description": "Create a key at https://aistudio.google.com/apikey. Usage may be billed by Google depending on your plan; see https://ai.google.dev/gemini-api/docs/pricing. Leave blank when reconfiguring to keep the current key.",
+          "data": {
+            "api_key": "API key"
+          }
+        },
+        "gemini_model": {
+          "title": "Model and limits",
+          "description": "Pick a model that supports Google Search grounding.",
+          "data": {
+            "name": "Connection name",
+            "model": "Model",
+            "daily_request_limit": "Daily request limit"
+          },
+          "data_description": {
+            "daily_request_limit": "Maximum AI requests per day across all feeds using this connection (0 = no limit). One request can trigger several billed searches, so this is not a spending cap."
+          }
+        },
+        "ha_agent": {
+          "title": "Home Assistant AI agent",
+          "description": "Choose a dedicated conversation agent that has web search enabled and Assist/device control turned off. Its API key stays in that integration. Stories from this path are verified by retrieving the article, because the agent does not expose its search citations.",
+          "data": {
+            "name": "Connection name",
+            "agent_id": "Conversation agent",
+            "search_confirmed": "This agent has web search enabled",
+            "daily_request_limit": "Daily request limit"
+          },
+          "data_description": {
+            "daily_request_limit": "Maximum AI requests per day across all feeds using this connection (0 = no limit)."
+          }
+        }
+      },
+      "error": {
+        "invalid_auth": "The API key was rejected.",
+        "cannot_connect": "Could not reach the provider.",
+        "no_models": "No compatible models are available for this key.",
+        "agent_unavailable": "That agent is not available.",
+        "agent_has_control": "This agent can control your home. Create a dedicated agent with Assist/device control disabled.",
+        "search_not_confirmed": "Confirm the agent has web search enabled; without live search no feed can be produced."
+      },
+      "abort": {
+        "reconfigure_successful": "AI connection updated."
+      }
+    },
+    "feed": {
+      "initiate_flow": {
+        "user": "Add feed",
+        "reconfigure": "Edit feed"
+      },
+      "entry_type": "Feed",
+      "step": {
+        "user": {
+          "title": "New feed",
+          "description": "Each feed becomes one sensor. Different feeds can use different AI connections.",
+          "data": {
+            "name": "Feed name",
+            "connection": "AI connection",
+            "preset": "Start from"
+          }
+        },
+        "details": {
+          "title": "Feed settings",
+          "description": "Each refresh uses one AI request on the chosen connection.",
+          "data": {
+            "name": "Feed name",
+            "connection": "AI connection",
+            "interests": "Interests / search instructions",
+            "region": "Region or city",
+            "language": "Language",
+            "categories": "Categories",
+            "preferred_sources": "Preferred sources",
+            "excluded_sources": "Excluded sources",
+            "strict_sources": "Only allow preferred sources",
+            "window_hours": "Time horizon",
+            "story_count": "Maximum stories",
+            "refresh_interval": "Refresh",
+            "active_start": "Active hours start",
+            "active_end": "Active hours end",
+            "strict_dates": "Require a publication date on the article page",
+            "image_mode": "Images",
+            "enabled": "Enabled"
+          },
+          "data_description": {
+            "interests": "Describe what this feed should cover: topics, companies, teams, keywords.",
+            "region": "Used to localise the search. Never your address.",
+            "preferred_sources": "Comma-separated domains or publication names, e.g. example.com, Example Times.",
+            "excluded_sources": "Comma-separated domains or publication names to never include.",
+            "active_start": "Optional. With an end time, scheduled refreshes only run in this window, inclusive (08:00 to 20:00 hourly = 13 runs).",
+            "enabled": "Turn off to pause scheduled refreshes without deleting the feed."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit feed",
+          "data": {
+            "name": "Feed name",
+            "connection": "AI connection",
+            "interests": "Interests / search instructions",
+            "region": "Region or city",
+            "language": "Language",
+            "categories": "Categories",
+            "preferred_sources": "Preferred sources",
+            "excluded_sources": "Excluded sources",
+            "strict_sources": "Only allow preferred sources",
+            "window_hours": "Time horizon",
+            "story_count": "Maximum stories",
+            "refresh_interval": "Refresh",
+            "active_start": "Active hours start",
+            "active_end": "Active hours end",
+            "strict_dates": "Require a publication date on the article page",
+            "image_mode": "Images",
+            "enabled": "Enabled"
+          },
+          "data_description": {
+            "interests": "Describe what this feed should cover: topics, companies, teams, keywords.",
+            "region": "Used to localise the search. Never your address.",
+            "preferred_sources": "Comma-separated domains or publication names, e.g. example.com, Example Times.",
+            "excluded_sources": "Comma-separated domains or publication names to never include.",
+            "active_start": "Optional. With an end time, scheduled refreshes only run in this window, inclusive (08:00 to 20:00 hourly = 13 runs).",
+            "enabled": "Turn off to pause scheduled refreshes without deleting the feed."
+          }
+        }
+      },
+      "error": {
+        "categories_required": "Add at least one category.",
+        "interests_required": "Describe what the feed should cover.",
+        "active_hours_incomplete": "Set both a start and an end time, or neither.",
+        "strict_needs_sources": "List preferred sources to use strict mode."
+      },
+      "abort": {
+        "no_connection": "Add an AI connection first.",
+        "reconfigure_successful": "Feed updated."
+      }
+    }
+  },
+  "selector": {
+    "preset": {
+      "options": {
+        "custom": "Custom",
+        "local": "Local news",
+        "national": "National news",
+        "world": "World news",
+        "business": "Business & finance",
+        "technology": "Technology",
+        "ai": "Artificial intelligence",
+        "cybersecurity": "Cybersecurity",
+        "ev": "Electric vehicles",
+        "smart_home": "Smart home",
+        "sports": "Sports",
+        "entertainment": "Entertainment"
+      }
+    },
+    "image_mode": {
+      "options": {
+        "auto": "Article images with category artwork fallback",
+        "article_only": "Article images only",
+        "none": "No images"
+      }
+    },
+    "feed_image_mode": {
+      "options": {
+        "inherit": "Use the integration default",
+        "auto": "Article images with category artwork fallback",
+        "article_only": "Article images only",
+        "none": "No images"
+      }
+    },
+    "window_hours": {
+      "options": {
+        "6": "Last 6 hours",
+        "12": "Last 12 hours",
+        "24": "Last 24 hours",
+        "48": "Last 2 days",
+        "72": "Last 3 days",
+        "168": "Last 7 days"
+      }
+    },
+    "refresh_interval": {
+      "options": {
+        "manual": "Manual only",
+        "1": "Every hour",
+        "2": "Every 2 hours",
+        "3": "Every 3 hours",
+        "4": "Every 4 hours",
+        "6": "Every 6 hours",
+        "12": "Every 12 hours",
+        "24": "Once a day"
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "refresh": {
+        "name": "Refresh"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Refresh feeds",
+      "description": "Refresh curated feeds now. Each feed refreshed uses one AI request.",
+      "fields": {
+        "entity_id": {
+          "name": "Feeds",
+          "description": "Feed sensors to refresh. Leave empty to refresh every enabled feed."
+        }
+      }
+    }
+  }
+}

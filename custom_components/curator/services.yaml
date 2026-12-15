@@ -1,0 +1,9 @@
+refresh:
+  fields:
+    entity_id:
+      required: false
+      selector:
+        entity:
+          multiple: true
+          integration: curator
+          domain: sensor
