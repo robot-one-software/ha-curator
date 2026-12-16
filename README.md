@@ -3,9 +3,11 @@
 Curator turns your interests into current, AI-curated feeds. Each feed is one
 sensor whose attributes hold a structured list of verified stories with
 display-ready images, for Home Assistant dashboards, templates, automations
-and third-party dashboards such as Dashable.
+and [Dashable](https://dashable.app) dashboards.
 
 Everything is configured in the UI. No YAML, scripts or add-ons.
+
+<p align="center"><img src="https://raw.githubusercontent.com/robot-one-software/ha-curator/main/docs/images/card-list.webp" alt="The Curator card showing an AI News feed in the list layout: article images, headlines, source and category chips, relative times and summaries" width="560"></p>
 
 ## How it works
 
@@ -124,9 +126,8 @@ Template example:
 {{ state_attr('sensor.curator_ai_news', 'stories') | map(attribute='headline') | list }}
 ```
 
-In Dashable, point a collection widget at the sensor's `stories` attribute and
-map `headline`, `summary`, `source`, `published`, `category`, `image_url`,
-`image_fallback_url` and `url`.
+Dashable users bind a collection widget to the sensor's `stories` attribute;
+see [Curator in Dashable](#curator-in-dashable).
 
 Each feed also has a **Refresh** button, and the `curator.refresh` action
 refreshes selected feeds or all enabled feeds.
@@ -149,6 +150,20 @@ Layouts: `list` (image left or right of the text), `grid` (tiles, 1–6
 columns), `feature` (one lead story with the image behind its headline, then
 a compact list), `rotate` (one story at a time with a fade or slide) and
 `headlines` (one line per story).
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="https://raw.githubusercontent.com/robot-one-software/ha-curator/main/docs/images/card-list.webp" alt="List layout" width="100%"><br><sub><code>layout: list</code></sub></td>
+    <td align="center" width="50%"><img src="https://raw.githubusercontent.com/robot-one-software/ha-curator/main/docs/images/card-grid.webp" alt="Grid layout" width="100%"><br><sub><code>layout: grid</code></sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/robot-one-software/ha-curator/main/docs/images/card-feature.webp" alt="Feature layout" width="100%"><br><sub><code>layout: feature</code></sub></td>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/robot-one-software/ha-curator/main/docs/images/card-headlines.png" alt="Headlines layout" width="100%"><br><sub><code>layout: headlines</code></sub></td>
+  </tr>
+</table>
+
+Every element in these shots is optional: images, the breaking chip, source,
+category, time and summary can each be turned off, sized or recoloured.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -187,8 +202,33 @@ can set: `--curator-accent`, `--curator-background`, `--curator-text-color`,
 `--curator-summary-size`, `--curator-image-radius`, `--curator-pad` and
 `--curator-gap`.
 
-Dashable users do not need the card: point a collection widget at the
-sensor's `stories` attribute as described above.
+## Curator in Dashable
+
+[Dashable](https://dashable.app) is a drag-and-drop dashboard builder for
+Home Assistant: design touch dashboards in a web editor, then run them on any
+screen, in the browser or inside Home Assistant through the
+[Dashable panel](https://github.com/robot-one-software/dashable-ha-panel).
+Curator was built with Dashable in mind, which is why every feed is a plain
+sensor with a structured `stories` list rather than something only the
+bundled card can read.
+
+In Dashable you do not need the card. Add a **Collection** widget, point it
+at the feed sensor and its `stories` attribute, and pick a starter layout
+(headline card, compact row or hero picture); it binds itself to `headline`,
+`summary`, `image_url`, `source`, `published` and `category`. From there the
+layout is yours. The template is built from ordinary Dashable widgets, so
+fonts, colours, conditional styling (a red headline when `breaking` is
+true) and actions all work, and the collection can run as rotating cards, a
+row of slides, a scrolling ticker, a stacked feed or a paged grid. Filters,
+sorting and limits are built in, so one feed can drive several widgets at
+once: breaking stories on a wall display, the top three in a sidebar, one
+category on its own screen.
+
+Feeds refresh on their own schedule in Home Assistant, so a Dashable screen
+keeps showing fresh, verified stories with nothing else to run.
+
+- Learn more and sign up: <https://dashable.app>
+- Web editor: <https://my.dashable.app>
 
 ## Images and privacy
 
