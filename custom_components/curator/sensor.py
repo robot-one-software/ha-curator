@@ -85,6 +85,7 @@ class FeedSensor(FeedEntity, SensorEntity):
             "article_image_count": sum(1 for s in stories if s.get("image_type") == "article"),
             "discovered_count": data.get("discovered"),
             "rejected_count": data.get("rejected"),
+            "rejection_reasons": data.get("rejections"),
             "ai_connection": connection.title if connection else None,
             "last_error": coordinator.last_error,
         }

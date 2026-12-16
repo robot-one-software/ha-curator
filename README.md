@@ -72,6 +72,7 @@ Active hours are inclusive and run on the hour in Home Assistant's time zone:
 | `stale`, `last_error` | Set when the latest refresh failed |
 | `story_count`, `image_count`, `article_image_count` | Counts |
 | `discovered_count`, `rejected_count` | What the AI returned and what was dropped |
+| `rejection_reasons` | Why stories were dropped, as `{reason: count}` (see below) |
 | `feed_name`, `feed_id`, `ai_connection`, `schema_version`, `batch_id` | Identity |
 
 Story fields: `id`, `headline`, `summary`, `source`, `url`, `published`,
@@ -83,6 +84,39 @@ Story fields: `id`, `headline`, `summary`, `source`, `url`, `published`,
 `image_fallback_*` provenance fields. Unknown values are `null`.
 
 `stories` and `headlines` are excluded from Recorder history.
+
+### Why stories are rejected
+
+Every story the AI returns is checked against the real page before it is
+shown. `rejection_reasons` counts the failures by cause:
+
+| Reason | Meaning |
+|---|---|
+| `fetch_failed` | The page could not be fetched (network error, timeout, unexpected status) |
+| `not_found` | 404 or 410: the URL does not exist, usually an invented link |
+| `blocked` | 401, 403 or 429: a paywall, bot protection or rate limit |
+| `not_html` | The URL is not a web page |
+| `title_mismatch` | The page is real but is not about the headline (often a redirect to a section page) |
+| `homepage` | The link points at a site's front page, not an article |
+| `too_old` | Published before the feed's time window |
+| `bad_date` | No usable publication date, or a date in the future |
+| `no_date` | Strict dates is on and the page carries no publication date |
+| `excluded_source`, `not_preferred_source` | The feed's source rules |
+| `unsafe_url` | Not a public http(s) URL |
+| `invalid_fields` | The AI's entry was missing a headline, source, URL or category |
+| `duplicate` | Another kept story already covers it |
+
+Many `not_found` or `title_mismatch` rejections mean the AI is inventing
+links: check that its web search is really on. Many `blocked` rejections
+mean the sources refuse automated readers; those outlets will rarely verify.
+Many `too_old` rejections suggest a longer time window for that feed. Each
+rejection is also logged with its URL at debug level:
+
+```yaml
+logger:
+  logs:
+    custom_components.curator: debug
+```
 
 Template example:
 

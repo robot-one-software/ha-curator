@@ -131,6 +131,9 @@ async def test_refresh_pipeline(hass: HomeAssistant, setup, tmp_path):
     assert state.state == "2" and attrs["story_count"] == 2 and attrs["headlines"] == [s["headline"] for s in stories]
     assert "http://192.168.1.1/admin" not in fetched
     assert attrs["status"] == "partial" and attrs["discovered_count"] == 8 and attrs["stale"] is False
+    assert attrs["rejected_count"] == 6 and attrs["rejection_reasons"] == {
+        "fetch_failed": 1, "too_old": 1, "unsafe_url": 1, "excluded_source": 1, "homepage": 1, "duplicate": 1,
+    }
 
     top = stories[0]
     assert top["url"] == "https://example.com/ai/acme-model?utm_source=x"

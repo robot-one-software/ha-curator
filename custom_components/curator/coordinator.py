@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
@@ -78,7 +79,7 @@ from .discovery import (
 from .html_meta import ArticleMeta, extract_article_meta
 from .images import ImageManager, category_asset_file, local_path
 from .providers import Citation, ProviderAuthError, ProviderError, create_provider
-from .safe_fetch import FetchError, SafeFetcher, validate_public_url
+from .safe_fetch import FetchError, FetchResult, SafeFetcher, validate_public_url
 from .schedule import next_run, parse_time
 from .store import CuratorStore
 
@@ -116,6 +117,14 @@ def _split_sources(entries: list[str]) -> tuple[list[str], list[str]]:
         else:
             names.append(item)
     return domains, names
+
+
+class _Rejected(Exception):
+    """A candidate failed verification. `reason` is a short stable code; the message is the detail."""
+
+    def __init__(self, reason: str, detail: str = "") -> None:
+        super().__init__(detail or reason)
+        self.reason = reason
 
 
 def source_matches(host: str, source: str, entries: list[str]) -> bool:
@@ -338,7 +347,10 @@ class FeedCoordinator(DataUpdateCoordinator[dict[str, Any] | None]):
         if not raw and failures:
             raise ProviderError("; ".join(failures)[:300])
         raw = raw[:MAX_CANDIDATES]
-        candidates, _invalid = validate_candidates(raw, categories)
+        candidates, invalid = validate_candidates(raw, categories)
+        rejections: Counter[str] = Counter()
+        if invalid:
+            rejections["invalid_fields"] = invalid
 
         resolver = _CitationResolver(self._runtime.fetcher, citations)
         sem = asyncio.Semaphore(4)
@@ -347,8 +359,11 @@ class FeedCoordinator(DataUpdateCoordinator[dict[str, Any] | None]):
             async with sem:
                 try:
                     return await self._verify(cand, resolver, window_start, now)
-                except FetchError as err:
-                    _LOGGER.debug("Rejected '%s': %s", cand.headline, err)
+                except _Rejected as err:
+                    rejections[err.reason] += 1
+                    _LOGGER.debug(
+                        "Feed '%s' rejected '%s' <%s>: %s (%s)", self.subentry.title, cand.headline, cand.url, err.reason, err
+                    )
                     return None
 
         verified = [s for s in await asyncio.gather(*(run(c) for c in candidates)) if s]
@@ -357,14 +372,21 @@ class FeedCoordinator(DataUpdateCoordinator[dict[str, Any] | None]):
         kept: list[dict[str, Any]] = []
         for story in verified:
             if any(s["id"] == story["id"] or near_duplicate(s["headline"], story["headline"]) for s in kept):
+                rejections["duplicate"] += 1
                 continue
             kept.append(story)
         stories = kept[:count]
+        reasons = dict(rejections.most_common())
+        _LOGGER.debug(
+            "Feed '%s': %d discovered, %d verified, %d shown; rejections %s",
+            self.subentry.title, len(raw), len(kept), len(stories), reasons,
+        )
 
         if raw and not stories:
+            summary = ", ".join(f"{k} {v}" for k, v in reasons.items())
             raise ProviderError(
                 f"The AI returned {len(raw)} stories but none could be verified against a real, "
-                "recent article"
+                f"recent article ({summary})"
             )
         # Surplus from over-asking is trimmed, not rejected.
         rejected = len(raw) - len(kept)
@@ -374,6 +396,7 @@ class FeedCoordinator(DataUpdateCoordinator[dict[str, Any] | None]):
             "batch_id": uuid.uuid4().hex[:12],
             "discovered": len(raw),
             "rejected": rejected,
+            "rejections": reasons,
             "partial": bool(stories) and rejected > len(stories),
             "requests": attempted,
             "provider": provider.label,
@@ -382,39 +405,55 @@ class FeedCoordinator(DataUpdateCoordinator[dict[str, Any] | None]):
 
     async def _verify(
         self, cand: Candidate, resolver: _CitationResolver, window_start: datetime, now: datetime
-    ) -> dict[str, Any] | None:
-        """Verify one AI candidate against the real article; None = rejected."""
+    ) -> dict[str, Any]:
+        """Verify one AI candidate against the real article; raises _Rejected with a reason code."""
         conf = self.conf
-        url = validate_public_url(cand.url)
+        try:
+            url = validate_public_url(cand.url)
+        except FetchError as err:
+            raise _Rejected("unsafe_url", str(err)) from None
         fetcher = self._runtime.fetcher
 
         meta: ArticleMeta | None = None
         final_url = url
+        page: FetchResult | None = None
+        problem = ("fetch_failed", "")
         try:
             page = await fetcher.fetch(
                 url, max_bytes=MAX_HTML_BYTES, accept="text/html,application/xhtml+xml", truncate=True
             )
-        except FetchError:
-            page = None
-        if page is not None and page.status == 200 and "html" in page.content_type:
-            parsed = await self.hass.async_add_executor_job(extract_article_meta, page.body, page.final_url)
-            if titles_align(cand.headline, f"{parsed.title} {parsed.description}"):
-                meta, final_url = parsed, page.final_url
+        except FetchError as err:
+            problem = ("fetch_failed", str(err))
+        if page is not None:
+            if page.status in (404, 410):
+                problem = ("not_found", f"HTTP {page.status}")
+            elif page.status in (401, 403, 429):
+                problem = ("blocked", f"HTTP {page.status}")
+            elif page.status != 200:
+                problem = ("fetch_failed", f"HTTP {page.status}")
+            elif "html" not in page.content_type:
+                problem = ("not_html", page.content_type)
+            else:
+                parsed = await self.hass.async_add_executor_job(extract_article_meta, page.body, page.final_url)
+                if titles_align(cand.headline, f"{parsed.title} {parsed.description}"):
+                    meta, final_url = parsed, page.final_url
+                else:
+                    problem = ("title_mismatch", f"page title {parsed.title!r}")
         if meta is not None:
             verification = "retrieved"
         elif await resolver.is_cited(url):
             verification = "grounded"  # search-grounded, but the page itself was not readable
         else:
-            return None
+            raise _Rejected(*problem)
 
         parts = urlsplit(final_url)
         host = (parts.hostname or "").lower()
         if not parts.path.strip("/") and not parts.query:
-            return None  # a homepage is not an article
+            raise _Rejected("homepage", final_url)  # a homepage is not an article
         if source_matches(host, cand.source, conf.get(CONF_EXCLUDED_SOURCES, [])):
-            return None
+            raise _Rejected("excluded_source", host)
         if conf.get(CONF_STRICT_SOURCES) and not source_matches(host, cand.source, conf.get(CONF_PREFERRED_SOURCES, [])):
-            return None
+            raise _Rejected("not_preferred_source", host)
 
         published = meta.published if meta else None
         if published is not None and published > now + FUTURE_TOLERANCE:
@@ -422,12 +461,14 @@ class FeedCoordinator(DataUpdateCoordinator[dict[str, Any] | None]):
         date_verified = published is not None
         if published is None:
             if conf.get(CONF_STRICT_DATES):
-                return None
+                raise _Rejected("no_date", "the page carries no publication date")
             published = cand.published
-            if published is None or published > now + FUTURE_TOLERANCE:
-                return None
+            if published is None:
+                raise _Rejected("bad_date", "no publication date on the page or from the AI")
+            if published > now + FUTURE_TOLERANCE:
+                raise _Rejected("bad_date", f"AI date {published.isoformat(timespec='seconds')} is in the future")
         if published < window_start - WINDOW_TOLERANCE:
-            return None
+            raise _Rejected("too_old", f"published {published.isoformat(timespec='seconds')}")
 
         story: dict[str, Any] = {
             "id": story_id(final_url),

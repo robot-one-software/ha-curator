@@ -1,3 +1,13 @@
+# 0.1.2
+
+- **Rejection reasons.** The sensor's new `rejection_reasons` attribute (and
+  diagnostics) counts why stories were dropped: invented links, blocked
+  pages, title mismatches, homepages, stale dates and more. Each rejection is
+  logged with its URL at debug level, and a refresh that verifies nothing now
+  says why in `last_error`.
+- **Browser-style user agent.** Publishers that answer self-declared bots with
+  403 or a challenge page no longer reject every story from those sources.
+
 # 0.1.1
 
 - **Fuller feeds.** The discovery prompt now asks the AI to run several

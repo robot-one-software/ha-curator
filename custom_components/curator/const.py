@@ -74,7 +74,12 @@ MAX_IMAGE_PIXELS = 12_000_000
 MAX_HTML_BYTES = 1_500_000
 MAX_AI_RESPONSE_CHARS = 200_000
 GC_GRACE_SECONDS = 24 * 3600
-USER_AGENT = "Mozilla/5.0 (compatible; HomeAssistant-Curator/0.1)"
+# A browser-style user agent: publishers routinely answer self-declared bots with 403 or a
+# challenge page, which would reject every real story from those sources.
+USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/131.0.0.0 Safari/537.36"
+)
 
 # Bundled category artwork: asset slug -> keywords matched against the category label.
 CATEGORY_ASSETS: dict[str, tuple[str, ...]] = {
