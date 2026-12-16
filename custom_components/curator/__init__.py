@@ -6,6 +6,7 @@ import logging
 import os
 
 import voluptuous as vol
+from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.core import HomeAssistant, ServiceCall
@@ -13,8 +14,9 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
-from .const import DOMAIN, LOCAL_URL_PREFIX, SUBENTRY_FEED
+from .const import CARD_FILE, CARD_URL_PREFIX, DOMAIN, LOCAL_URL_PREFIX, SUBENTRY_FEED
 from .coordinator import CuratorConfigEntry, CuratorData, FeedCoordinator
 from .images import ImageManager
 from .safe_fetch import SafeFetcher
@@ -29,7 +31,8 @@ _STATIC_KEY = f"{DOMAIN}_static_registered"
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register services."""
+    """Register services and the bundled dashboard card."""
+    await _async_register_card(hass)
 
     async def handle_refresh(call: ServiceCall) -> None:
         entries: list[CuratorConfigEntry] = hass.config_entries.async_loaded_entries(DOMAIN)
@@ -58,6 +61,17 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         schema=vol.Schema({vol.Optional(ATTR_ENTITY_ID): cv.entity_ids}),
     )
     return True
+
+
+async def _async_register_card(hass: HomeAssistant) -> None:
+    """Serve the bundled Lovelace card and load it on every dashboard.
+
+    The version query string makes browsers fetch the new file after an update.
+    """
+    integration = await async_get_integration(hass, DOMAIN)
+    www = os.path.join(os.path.dirname(__file__), "www")
+    await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL_PREFIX, www, cache_headers=True)])
+    add_extra_js_url(hass, f"{CARD_URL_PREFIX}/{CARD_FILE}?v={integration.version}")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: CuratorConfigEntry) -> bool:

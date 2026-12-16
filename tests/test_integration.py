@@ -9,9 +9,11 @@ from PIL import Image
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
 from custom_components.curator.const import DOMAIN
@@ -214,6 +216,17 @@ async def test_restart_gc_and_feed_isolation(hass: HomeAssistant, setup, tmp_pat
     await hass.async_block_till_done()
     assert hass.states.get("sensor.curator_ai_news") is None
     assert hass.states.get("sensor.curator_second").state == "2"
+
+
+async def test_card_is_served_and_auto_loaded(hass: HomeAssistant, setup, hass_client):
+    """The bundled dashboard card is served by the integration and registered with the frontend."""
+    version = (await async_get_integration(hass, DOMAIN)).version
+    assert f"/curator-card/curator-card.js?v={version}" in hass.data[DATA_EXTRA_MODULE_URL].urls
+    client = await hass_client()
+    resp = await client.get("/curator-card/curator-card.js")
+    body = await resp.read()
+    assert resp.status == 200
+    assert b'customElements.define(CARD_TYPE, CuratorCard)' in body and b'"curator-card"' in body
 
 
 async def test_no_images_mode_fetches_no_images(hass: HomeAssistant, setup):

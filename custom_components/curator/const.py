@@ -76,6 +76,10 @@ MAX_AI_RESPONSE_CHARS = 200_000
 GC_GRACE_SECONDS = 24 * 3600
 # A browser-style user agent: publishers routinely answer self-declared bots with 403 or a
 # challenge page, which would reject every real story from those sources.
+# Bundled dashboard card, served by the integration and auto-loaded by the frontend.
+CARD_URL_PREFIX = "/curator-card"
+CARD_FILE = "curator-card.js"
+
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/131.0.0.0 Safari/537.36"

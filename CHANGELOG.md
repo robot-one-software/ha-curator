@@ -1,3 +1,13 @@
+# 0.2.0
+
+- **New: Curator dashboard card.** Bundled with the integration and loaded on
+  every dashboard automatically, so there is nothing to add under Resources.
+  Five layouts (list, grid, feature, rotating story, headlines), image
+  placement including headline-over-image, per-element toggles, clamped
+  lines, time formats, fonts and colours, tap to open the article, feed
+  status banners, and a full visual editor. See README "Dashboard card".
+- The integration now depends on `frontend` to register the card.
+
 # 0.1.2
 
 - **Rejection reasons.** The sensor's new `rejection_reasons` attribute (and

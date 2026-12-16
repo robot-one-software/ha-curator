@@ -131,6 +131,65 @@ map `headline`, `summary`, `source`, `published`, `category`, `image_url`,
 Each feed also has a **Refresh** button, and the `curator.refresh` action
 refreshes selected feeds or all enabled feeds.
 
+## Dashboard card
+
+Curator ships its own dashboard card. It is served by the integration and
+loaded on every dashboard automatically, so there is no resource to add:
+open a dashboard, **Add card**, and pick **Curator**. The visual editor
+covers every option below; the YAML is:
+
+```yaml
+type: custom:curator-card
+entity: sensor.curator_local_news
+layout: list
+max_stories: 5
+```
+
+Layouts: `list` (image left or right of the text), `grid` (tiles, 1–6
+columns), `feature` (one lead story with the image behind its headline, then
+a compact list), `rotate` (one story at a time with a fade or slide) and
+`headlines` (one line per story).
+
+| Option | Default | Meaning |
+|---|---|---|
+| `entity` | | A Curator feed sensor (required) |
+| `layout` | `list` | `list`, `grid`, `feature`, `rotate` or `headlines` |
+| `title` | feed name | Header title |
+| `max_stories` | `6` | Stories to show (1–50) |
+| `columns` | `2` | Grid columns (1–6) |
+| `sort` | `importance` | `importance` (feed order) or `newest` |
+| `categories` | all | Only stories in these categories |
+| `show_header`, `show_updated`, `show_status` | `true` | Header, "Updated 5 minutes ago", and the stale/error/paused banner |
+| `show_images` | `true` | Article image, falling back to the category artwork, then a placeholder |
+| `image_position` | `left` | `left`, `right`, `top`, `background` (headline over the image) or `none` |
+| `image_aspect` | `16:9` | `16:9`, `4:3`, `3:2`, `1:1` or `auto` |
+| `image_fit` | `cover` | `cover` (crop to fill) or `contain` |
+| `image_width` | `120` | Width in px of side images |
+| `image_radius` | `8` | Image corner radius in px |
+| `show_headline`, `show_summary`, `show_source`, `show_category`, `show_published`, `show_breaking` | `true` | Each text element |
+| `show_rank` | `false` | Number the stories |
+| `divider` | `true` | Line between list stories |
+| `time_format` | `relative` | `relative`, `time`, `date` or `datetime` |
+| `headline_size` | `medium` | `small`, `medium`, `large` or `xlarge` |
+| `headline_lines`, `summary_lines` | `2`, `3` | Clamp lines before an ellipsis |
+| `headline_font` | theme | CSS `font-family` for headlines |
+| `dense` | `false` | Tighter padding |
+| `rotate_interval` | `10` | Seconds per story (`rotate`) |
+| `rotate_transition` | `fade` | `fade`, `slide` or `none` |
+| `pause_on_hover`, `show_dots` | `true` | Rotation behaviour |
+| `tap_action` | `url` | `url` opens the article, `more-info` shows the sensor, `none` |
+| `accent_color`, `background`, `text_color` | theme | CSS colours for chips and dots, the card, and text |
+| `empty_text` | `No stories yet` | Shown when the feed has no stories |
+
+For deeper styling the card exposes CSS variables that card-mod or a theme
+can set: `--curator-accent`, `--curator-background`, `--curator-text-color`,
+`--curator-headline-font`, `--curator-headline-size`,
+`--curator-summary-size`, `--curator-image-radius`, `--curator-pad` and
+`--curator-gap`.
+
+Dashable users do not need the card: point a collection widget at the
+sensor's `stories` attribute as described above.
+
 ## Images and privacy
 
 Images are stored in `<config>/www/curator` and served at `/local/curator/…`.
