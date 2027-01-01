@@ -54,6 +54,7 @@ const DEFAULTS = Object.freeze({
 });
 
 const LAYOUTS = ["list", "grid", "feature", "rotate", "headlines"];
+const TRANSITIONS = ["fade", "slide", "none"];
 const ASPECTS = { "16:9": "16 / 9", "4:3": "4 / 3", "3:2": "3 / 2", "1:1": "1 / 1", auto: "auto" };
 const HEADLINE_SIZES = { small: "0.95rem", medium: "1.1rem", large: "1.35rem", xlarge: "1.7rem" };
 
@@ -101,6 +102,7 @@ function formatWhen(iso, mode, hass, now = Date.now()) {
 function normalizeConfig(raw) {
   const c = { ...DEFAULTS, ...(raw || {}) };
   if (!LAYOUTS.includes(c.layout)) c.layout = DEFAULTS.layout;
+  if (!TRANSITIONS.includes(c.rotate_transition)) c.rotate_transition = DEFAULTS.rotate_transition;
   c.max_stories = clampInt(c.max_stories, 1, 50, DEFAULTS.max_stories);
   c.columns = clampInt(c.columns, 1, 6, DEFAULTS.columns);
   c.image_width = clampInt(c.image_width, 40, 600, DEFAULTS.image_width);

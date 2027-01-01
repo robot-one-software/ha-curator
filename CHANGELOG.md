@@ -1,3 +1,11 @@
+# 0.2.1
+
+- **Card: the rotating story's transition is now checked.** `rotate_transition`
+  only accepts `fade`, `slide` or `none`; anything else falls back to `fade`.
+  Before this, the value was written into the card's markup as given, so a
+  dashboard configuration copied from elsewhere could use it to add its own
+  markup to the page.
+
 # 0.2.0
 
 - **New: Curator dashboard card.** Bundled with the integration and loaded on
